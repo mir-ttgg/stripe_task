@@ -1,0 +1,41 @@
+{% extends "shop/base.html" %}
+{% block title %}Купить {{ item.name }}{% endblock %}
+{% block content %}
+    <h1>{{ item.name }}</h1>
+    <p class="muted">{{ item.description }}</p>
+    <p><strong>{{ item.price }} {{ item.currency|upper }}</strong></p>
+
+    <button id="buy-button">Купить</button>
+    <p id="error"></p>
+
+    <p class="muted" style="margin-top: 24px">
+        Хотите оплатить через Payment Intent? <a href="{% url 'pay-item' item.id %}">Оплата картой напрямую</a>.
+    </p>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        const stripe = Stripe("{{ publishable_key }}");
+        const button = document.getElementById("buy-button");
+        const errorEl = document.getElementById("error");
+
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            errorEl.textContent = "";
+            try {
+                const response = await fetch("/buy/{{ item.id }}/", {method: "GET"});
+                if (!response.ok) {
+                    const body = await response.json().catch(() => ({error: "Ошибка запроса"}));
+                    throw new Error(body.error || "Не удалось создать сессию");
+                }
+                const session = await response.json();
+                const result = await stripe.redirectToCheckout({sessionId: session.id});
+                if (result.error) {
+                    throw new Error(result.error.message);
+                }
+            } catch (err) {
+                errorEl.textContent = err.message;
+                button.disabled = false;
+            }
+        });
+    </script>
+{% endblock %}

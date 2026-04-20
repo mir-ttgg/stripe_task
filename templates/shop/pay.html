@@ -1,0 +1,55 @@
+{% extends "shop/base.html" %}
+{% block title %}Оплата: {{ item.name }}{% endblock %}
+{% block content %}
+    <h1>Оплата: {{ item.name }}</h1>
+    <p class="muted">{{ item.description }}</p>
+    <p><strong>{{ item.price }} {{ item.currency|upper }}</strong></p>
+
+    <form id="payment-form">
+        <div id="payment-element"></div>
+        <button id="submit" type="submit">Оплатить</button>
+        <p id="error"></p>
+    </form>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        (async () => {
+            const errorEl = document.getElementById("error");
+            let stripe, elements;
+
+            try {
+                const resp = await fetch("/intent/{{ item.id }}/");
+                if (!resp.ok) {
+                    const body = await resp.json().catch(() => ({error: "Ошибка запроса"}));
+                    throw new Error(body.error || "Не удалось создать Payment Intent");
+                }
+                const data = await resp.json();
+                stripe = Stripe(data.publishable_key);
+                elements = stripe.elements({clientSecret: data.client_secret});
+                const paymentElement = elements.create("payment");
+                paymentElement.mount("#payment-element");
+            } catch (err) {
+                errorEl.textContent = err.message;
+                return;
+            }
+
+            const form = document.getElementById("payment-form");
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                errorEl.textContent = "";
+                const submit = document.getElementById("submit");
+                submit.disabled = true;
+                const {error} = await stripe.confirmPayment({
+                    elements,
+                    confirmParams: {
+                        return_url: window.location.origin + "/success/",
+                    },
+                });
+                if (error) {
+                    errorEl.textContent = error.message;
+                    submit.disabled = false;
+                }
+            });
+        })();
+    </script>
+{% endblock %}

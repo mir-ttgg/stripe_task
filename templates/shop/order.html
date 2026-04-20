@@ -1,0 +1,53 @@
+{% extends "shop/base.html" %}
+{% block title %}Заказ №{{ order.id }}{% endblock %}
+{% block content %}
+    <h1>Заказ №{{ order.id }}</h1>
+
+    <table>
+        <thead><tr><th>Товар</th><th>Кол-во</th><th>Цена</th></tr></thead>
+        <tbody>
+        {% for oi in order.order_items.all %}
+            <tr>
+                <td>{{ oi.item.name }}</td>
+                <td>{{ oi.quantity }}</td>
+                <td>{{ oi.item.price }} {{ oi.item.currency|upper }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <p>Подытог: <strong>{{ order.subtotal }} {{ order.currency|upper }}</strong></p>
+    {% if order.discount %}<p>Скидка: {{ order.discount }}</p>{% endif %}
+    {% if order.tax %}<p>Налог: {{ order.tax }}</p>{% endif %}
+    <p>Итого: <strong>{{ order.total }} {{ order.currency|upper }}</strong></p>
+
+    <button id="buy-button">Оплатить заказ</button>
+    <p id="error"></p>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        const stripe = Stripe("{{ publishable_key }}");
+        const button = document.getElementById("buy-button");
+        const errorEl = document.getElementById("error");
+
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            errorEl.textContent = "";
+            try {
+                const response = await fetch("/buy/order/{{ order.id }}/", {method: "GET"});
+                if (!response.ok) {
+                    const body = await response.json().catch(() => ({error: "Ошибка запроса"}));
+                    throw new Error(body.error || "Не удалось создать сессию");
+                }
+                const session = await response.json();
+                const result = await stripe.redirectToCheckout({sessionId: session.id});
+                if (result.error) {
+                    throw new Error(result.error.message);
+                }
+            } catch (err) {
+                errorEl.textContent = err.message;
+                button.disabled = false;
+            }
+        });
+    </script>
+{% endblock %}

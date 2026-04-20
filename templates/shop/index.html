@@ -1,0 +1,53 @@
+{% extends "shop/base.html" %}
+{% block title %}Магазин{% endblock %}
+{% block content %}
+    <h1>Магазин</h1>
+    <p class="muted">Демо Django + Stripe. Выберите товар или заказ для оплаты.</p>
+
+    <h2>Товары</h2>
+    {% if items %}
+        <table>
+            <thead><tr><th>#</th><th>Название</th><th>Цена</th><th>Валюта</th><th></th></tr></thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <td>{{ item.id }}</td>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.price }}</td>
+                    <td><span class="pill">{{ item.currency }}</span></td>
+                    <td>
+                        <a href="{% url 'item-page' item.id %}">Checkout</a>
+                        &nbsp;·&nbsp;
+                        <a href="{% url 'pay-item' item.id %}">Payment Intent</a>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">Товаров пока нет. Добавьте их в <a href="/admin/">админке</a>.</p>
+    {% endif %}
+
+    <h2>Заказы</h2>
+    {% if orders %}
+        <table>
+            <thead><tr><th>#</th><th>Позиции</th><th>Итого</th><th></th></tr></thead>
+            <tbody>
+            {% for order in orders %}
+                <tr>
+                    <td>{{ order.id }}</td>
+                    <td>
+                        {% for oi in order.order_items.all %}
+                            {{ oi.item.name }} x{{ oi.quantity }}{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </td>
+                    <td>{{ order.total }} {{ order.currency|default:"—"|upper }}</td>
+                    <td><a href="{% url 'order-page' order.id %}">Оплатить</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">Заказов пока нет.</p>
+    {% endif %}
+{% endblock %}
